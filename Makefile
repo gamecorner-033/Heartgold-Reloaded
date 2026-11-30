@@ -186,6 +186,11 @@ rom_gen.ld:$(LINK) $(OUTPUT) rom.ld
 $(BUILD)/%.d:asm/%.s
 	$(AS) $(ASFLAGS) -c $< -o $@
 
+$(BUILD)/wfc_autofriend.o:src/wfc_autofriend.c
+	@mkdir -p $(BUILD)
+	@echo -e "Compiling (ARM)"
+	$(CC) -marm -march=armv5te -Os -ffreestanding -fno-builtin -Wall -Wextra -c $< -o $@
+
 $(BUILD)/%.o:src/%.c
 	@mkdir -p $(BUILD) $(BUILD)/field $(BUILD)/battle $(BUILD)/pokedex $(BUILD)/individual
 	@echo -e "Compiling"

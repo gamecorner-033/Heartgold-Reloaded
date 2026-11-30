@@ -4,3 +4,6 @@
 
 # arm hook at func+4
 arm9 NNSi_SndArcLoadBank_hook 020CA058 5
+
+# Phase 2 WFC live auto-friend GPCM buddy message hook (4-byte ARM BL in OV 0)
+0000 hook_recv_buddy_msg 021EED18 bl

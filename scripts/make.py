@@ -154,6 +154,17 @@ def HookARM(rom: _io.BufferedReader, space: int, hookAt: int, register=0):
     rom.write(bytes(data))
 
 
+def HookARMBL(rom: _io.BufferedReader, target: int, fileOffset: int, ramAddress: int):
+    if (fileOffset & 3) or (ramAddress & 3) or (target & 3):
+        raise ValueError(f"ARM BL requires 4-byte alignment: off=0x{fileOffset:X} pc=0x{ramAddress:08X} target=0x{target:08X}")
+    delta = target - (ramAddress + 8)
+    if delta < -0x02000000 or delta >= 0x02000000:
+        raise ValueError(f"ARM BL target out of range: pc=0x{ramAddress:08X} target=0x{target:08X}")
+    insn = 0xEB000000 | ((delta >> 2) & 0x00FFFFFF)
+    rom.seek(fileOffset)
+    rom.write(insn.to_bytes(4, 'little'))
+
+
 def Repoint(rom: _io.BufferedReader, space: int, repointAt: int, slideFactor=0):
     rom.seek(repointAt)
 
@@ -338,17 +349,24 @@ def hook():
                 try:
                     code = table[symbol]
                 except KeyError:
+                    if register.lower() == 'bl':
+                        raise KeyError(f"Required ARM BL symbol missing: {symbol}")
                     print('Symbol missing:', symbol)
                     continue
                 if files == "arm9":
                     rom2 = open("base/arm9.bin", 'rb+')
-                    offset = int(address, 16) - 0x02000000 if int(address, 16) & 0x02000000 else int(address, 16) - 0x08000000
+                    baseAddr = 0x02000000 if int(address, 16) & 0x02000000 else 0x08000000
+                    offset = int(address, 16) - baseAddr
                 else:
                     rom2 = open("base/overlay/overlay_" + files + ".bin", 'rb+')
                     with open("base/overarm9.bin", 'rb+') as y9Table:
                         y9Table.seek((int(files)*0x20)+0x4) # read the overlay memory address for offset calculation
-                        offset = int(address, 16) - struct.unpack_from("<I", y9Table.read(4))[0] if int(address, 16) & 0x02000000 else int(address, 16) - 0x08000000
-                HookARM(rom2, code, offset, int(register))
+                        baseAddr = struct.unpack_from("<I", y9Table.read(4))[0]
+                        offset = int(address, 16) - baseAddr if int(address, 16) & 0x02000000 else int(address, 16) - 0x08000000
+                if register.lower() == 'bl':
+                    HookARMBL(rom2, code, offset, baseAddr + offset)
+                else:
+                    HookARM(rom2, code, offset, int(register))
                 rom2.close()
 
 def writeall():
@@ -453,12 +471,15 @@ def offset():
                 rom.close()
 
 
-OVERLAYS_TO_DECOMPRESS = [1, 2, 6, 7, 8, 10, 12, 14, 15, 18, 61, 63, 68, 94, 96, 112]
+OVERLAYS_TO_DECOMPRESS = [0, 1, 2, 6, 7, 8, 10, 12, 14, 15, 18, 44, 61, 63, 68, 94, 96, 112]
 
 
 def decompress():
-    if os.path.exists("build/arm9.bin"):
-        os.remove("build/arm9.bin")
+    try:
+        if os.path.exists("build/arm9.bin"):
+            os.remove("build/arm9.bin")
+    except OSError:
+        pass
     shutil.copyfile("base/arm9.bin", "build/arm9.bin")
     arm9 = open("build/arm9.bin", "wb+")
     FNULL = open(os.devnull, 'w')

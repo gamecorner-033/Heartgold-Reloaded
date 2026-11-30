@@ -438,3 +438,23 @@ arm9 020902B8 60 B4 C0 46
 # one of a few terrain limiters, this one at least partially affects nature power/secret power/camouflage
 # need to disable each of their individual ones but i'm not on that computer rn and i'll get to it later
 0012 0223AB46 FF
+
+# Wi-Fi Club room support with 0 friends & live 32-slot auto-friend polling
+# WifiList_GetFriendMaxIdx (0x0202C318): movs r0, #0x20; bx lr (always returns 32 slots)
+arm9 0202C318 20 20 70 47
+
+# Wi-Fi Club Heap 53 balanced reduction (0xA0000 640 KB -> 0x80000 512 KB)
+# Frees 128 KB back to HEAP_ID_3 (>2x vanilla headroom for DWC HEAP_ID_48) while keeping 512 KB (>2x peak room usage)
+0044 0222A536 08
+
+# Wi-Fi Club Attempt-1 0-friend disconnect fix (ov44_0222C0C2)
+# Original: bne 0x0222C0DE (0C D1) -> Patched: b 0x0222C0DE (0C E0)
+0044 0222C0C2 0C E0
+
+# Wi-Fi Club allow hg-engine expanded species (>494) and items (>536 / Mega Stones)
+# ov44_0222DFEC: movs r0, #1; bx lr (bypass vanilla Gen 4 species/item compatibility cap)
+0044 0222DFEC 01 20 70 47
+
+# PokeFlower / PokeDaisy rebuild-proof HgReloaded signature (unused NitroSDK DWC_LOBBY tag @ 0x02000C88, ROM 0x4C88)
+arm9 02000C88 48 47 52 4C 01 00 00 00
+
